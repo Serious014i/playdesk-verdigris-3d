@@ -40507,7 +40507,7 @@ function addSkyAndFog(scene, palette = DEFAULT_PALETTE, fogNear = 40, fogFar = 1
 *  tiers, disposing both `PMREMGenerator` and `RoomEnvironment` immediately. */
 async function applyRoomEnvironment(renderer, scene, intensity = .8) {
 	const { RoomEnvironment } = await __vitePreload(async () => {
-		const { RoomEnvironment } = await import("./RoomEnvironment-CEFGs1H5.js");
+		const { RoomEnvironment } = await import("./RoomEnvironment-DSSgmiUG.js");
 		return { RoomEnvironment };
 	}, [], import.meta.url);
 	const pmrem = new PMREMGenerator(renderer);
@@ -63312,27 +63312,77 @@ function makeWaterTextures() {
 	};
 }
 function makeStoneBorderTexture() {
+	return makeCastleWallTextures(8, 1).map;
+}
+function makeCastleWallTextures(repeatX = 1.6, repeatY = 1.4) {
 	const S = 256;
 	const [c, ctx] = makeCanvas(S);
-	ctx.fillStyle = "#25292e";
+	const [b, bctx] = makeCanvas(S);
+	ctx.fillStyle = "#1e2226";
 	ctx.fillRect(0, 0, S, S);
-	const blocks = [
-		"#585f68",
-		"#4b525b",
-		"#656c75",
-		"#3f464e"
+	bctx.fillStyle = "#181818";
+	bctx.fillRect(0, 0, S, S);
+	const stones = [
+		"#6e6a62",
+		"#5f5c55",
+		"#7b756b",
+		"#52514c",
+		"#68645d",
+		"#746e64"
 	];
-	for (let r = 0; r < 4; r++) {
-		const off = r % 2 * 32;
-		for (let col = -1; col < 5; col++) {
-			ctx.fillStyle = blocks[(r * 5 + col + 10) % blocks.length];
-			ctx.fillRect(col * 64 + off + 3, r * 64 + 3, 58, 58);
-			ctx.strokeStyle = "rgba(200,210,220,0.18)";
-			ctx.lineWidth = 1.5;
-			ctx.strokeRect(col * 64 + off + 3.5, r * 64 + 3.5, 57, 57);
+	const rows = 6;
+	const rh = S / rows;
+	for (let r = 0; r < rows; r++) {
+		const cols = r % 2 === 0 ? 4 : 5;
+		const cw = S / cols;
+		const off = r % 2 * (cw * .45);
+		for (let col = -1; col <= cols; col++) {
+			const idx = Math.abs(r * 17 + col * 11 + 5);
+			const x = col * cw + off + 3;
+			const y = r * rh + 3;
+			const w = cw - 6;
+			const h = 36.666666666666664;
+			ctx.fillStyle = stones[idx % stones.length];
+			ctx.beginPath();
+			ctx.roundRect(x, y, w, h, 3);
+			ctx.fill();
+			for (let g = 0; g < 18; g++) {
+				const gx = x + seeded(idx * 31 + g * 3) * w;
+				const gy = y + seeded(idx * 31 + g * 3 + 1) * h;
+				const gr = 1.2 + seeded(idx * 31 + g * 3 + 2) * 2.4;
+				ctx.fillStyle = g % 2 === 0 ? "rgba(20,22,24,0.16)" : "rgba(230,224,210,0.12)";
+				ctx.fillRect(gx, gy, gr, gr);
+			}
+			ctx.strokeStyle = "rgba(235,228,212,0.22)";
+			ctx.lineWidth = 1.4;
+			ctx.beginPath();
+			ctx.moveTo(x + 2, y + 1.5);
+			ctx.lineTo(x + w - 2, y + 1.5);
+			ctx.stroke();
+			ctx.strokeStyle = "rgba(15,17,20,0.38)";
+			ctx.beginPath();
+			ctx.moveTo(x + 2, y + h - 1.5);
+			ctx.lineTo(x + w - 2, y + h - 1.5);
+			ctx.stroke();
+			bctx.fillStyle = "#d4d4d4";
+			bctx.beginPath();
+			bctx.roundRect(x + 1, y + 1, w - 2, 34.666666666666664, 3);
+			bctx.fill();
 		}
 	}
-	return toTex(c, 8, 1, true);
+	for (let i = 0; i < 28; i++) {
+		const mx = seeded(i * 13 + 7) * S;
+		const my = S * (.68 + seeded(i * 13 + 8) * .3);
+		const mr = 5 + seeded(i * 13 + 9) * 11;
+		ctx.fillStyle = "rgba(42, 86, 46, 0.24)";
+		ctx.beginPath();
+		ctx.arc(mx, my, mr, 0, Math.PI * 2);
+		ctx.fill();
+	}
+	return {
+		map: toTex(c, repeatX, repeatY, true),
+		bumpMap: toTex(b, repeatX, repeatY, false)
+	};
 }
 // src/scene3d.ts
 function hash(x, y, k) {
@@ -63354,6 +63404,42 @@ function makeGlowSegment(a, b, radius, color, opacity = .9) {
 	mesh.scale.set(radius, len, radius);
 	mesh.quaternion.setFromUnitVectors(UP_VEC, dir.normalize());
 	return mesh;
+}
+/** Projects crisp world-box UVs onto texture-free CC0 stone meshes so procedural masonry + bump maps render sharply. */
+function applyStoneMasonry(obj, stoneMat) {
+	obj.traverse((child) => {
+		if (!child.isMesh) return;
+		const mesh = child;
+		const mName = (mesh.material?.name || "").toLowerCase();
+		if (mName.includes("roof") || mName.includes("banner") || mName.includes("wood") || mName.includes("brass")) return;
+		const geo = mesh.geometry.clone();
+		const pos = geo.attributes.position;
+		const norm = geo.attributes.normal;
+		if (pos && norm) {
+			const uvs = new Float32Array(pos.count * 2);
+			for (let i = 0; i < pos.count; i++) {
+				const x = pos.getX(i);
+				const y = pos.getY(i);
+				const z = pos.getZ(i);
+				const ax = Math.abs(norm.getX(i));
+				const ay = Math.abs(norm.getY(i));
+				const az = Math.abs(norm.getZ(i));
+				if (ay >= ax && ay >= az) {
+					uvs[i * 2] = x;
+					uvs[i * 2 + 1] = z;
+				} else if (ax >= az) {
+					uvs[i * 2] = z;
+					uvs[i * 2 + 1] = y;
+				} else {
+					uvs[i * 2] = x;
+					uvs[i * 2 + 1] = y;
+				}
+			}
+			geo.setAttribute("uv", new BufferAttribute(uvs, 2));
+		}
+		mesh.geometry = geo;
+		mesh.material = stoneMat;
+	});
 }
 var Scene3D = class {
 	handle;
@@ -63606,13 +63692,21 @@ var Scene3D = class {
 		riverMesh.position.set(cx, 0, 0);
 		riverMesh.receiveShadow = true;
 		this.natureGroup.add(riverMesh);
+		const wallPair = makeCastleWallTextures(1.5, 1.3);
+		const wallMat = new MeshStandardMaterial({
+			map: wallPair.map,
+			bumpMap: wallPair.bumpMap,
+			bumpScale: .08,
+			roughness: .86,
+			metalness: .04
+		});
 		const borderMat = new MeshStandardMaterial({
 			map: makeStoneBorderTexture(),
 			roughness: .86,
 			metalness: .05
 		});
-		const plinth = new Mesh(new BoxGeometry(sim.cols + 1.3, .82, sim.rows + 1.3), borderMat);
-		plinth.position.set(cx, -.43, cz);
+		const plinth = new Mesh(new BoxGeometry(sim.cols + .68, .78, sim.rows + .68), borderMat);
+		plinth.position.set(cx, -.41, cz);
 		plinth.receiveShadow = true;
 		plinth.castShadow = true;
 		this.natureGroup.add(plinth);
@@ -63620,26 +63714,34 @@ var Scene3D = class {
 			const entryRows = new Set(sim.map.lanes.map((l) => l[0][1]));
 			for (let x = 0; x < sim.cols; x++) {
 				const w = cloneAsset(this.bank, "fort_wall");
-				w.position.set(x + .5, -.02, -.44);
+				applyStoneMasonry(w, wallMat);
+				w.position.set(x + .5, -.02, -.22);
+				w.scale.set(1, .84, .44);
 				this.natureGroup.add(w);
 			}
 			for (let x = 0; x < sim.cols; x++) {
 				const w = cloneAsset(this.bank, "fort_wall_low");
-				w.position.set(x + .5, -.02, sim.rows + .44);
+				applyStoneMasonry(w, wallMat);
+				w.position.set(x + .5, -.02, sim.rows + .22);
 				w.rotation.y = Math.PI;
+				w.scale.set(1, .7, .4);
 				this.natureGroup.add(w);
 			}
 			for (let y = 0; y < sim.rows; y++) {
 				if (entryRows.has(y)) continue;
 				const w = cloneAsset(this.bank, "fort_wall");
-				w.position.set(-.44, -.02, y + .5);
+				applyStoneMasonry(w, wallMat);
+				w.position.set(-.22, -.02, y + .5);
 				w.rotation.y = Math.PI * .5;
+				w.scale.set(1, .84, .44);
 				this.natureGroup.add(w);
 			}
 			for (let y = 0; y < sim.rows; y++) {
 				const w = cloneAsset(this.bank, "fort_wall");
-				w.position.set(sim.cols + .44, -.02, y + .5);
+				applyStoneMasonry(w, wallMat);
+				w.position.set(sim.cols + .22, -.02, y + .5);
 				w.rotation.y = -Math.PI * .5;
+				w.scale.set(1, .84, .44);
 				this.natureGroup.add(w);
 			}
 			const torchMat = new MeshStandardMaterial({
@@ -63648,35 +63750,37 @@ var Scene3D = class {
 				emissiveIntensity: 2.2,
 				roughness: .2
 			});
-			const torchGeo = new OctahedronGeometry(.14, 0);
+			const torchGeo = new OctahedronGeometry(.11, 0);
 			for (const [tx, tz, rot] of [
 				[
-					-.52,
-					-.52,
+					-.32,
+					-.32,
 					0
 				],
 				[
-					sim.cols + .52,
-					-.52,
+					sim.cols + .32,
+					-.32,
 					-Math.PI * .5
 				],
 				[
-					-.52,
-					sim.rows + .52,
+					-.32,
+					sim.rows + .32,
 					Math.PI * .5
 				],
 				[
-					sim.cols + .52,
-					sim.rows + .52,
+					sim.cols + .32,
+					sim.rows + .32,
 					Math.PI
 				]
 			]) {
 				const ft = cloneAsset(this.bank, "fort_tower");
+				applyStoneMasonry(ft, wallMat);
 				ft.position.set(tx, -.04, tz);
 				ft.rotation.y = rot;
+				ft.scale.set(.66, .8, .66);
 				this.natureGroup.add(ft);
 				const beacon = new Mesh(torchGeo, torchMat);
-				beacon.position.set(tx, 2.22, tz);
+				beacon.position.set(tx, 1.78, tz);
 				this.natureGroup.add(beacon);
 			}
 			const bridgeX = cx + 2.2;
@@ -63685,33 +63789,21 @@ var Scene3D = class {
 			bridge.rotation.y = Math.PI * .5;
 			bridge.scale.set(1.15, 1.15, 1.25);
 			this.natureGroup.add(bridge);
-			for (let i = 0; i < 26; i++) {
-				const rx = cx - 28 + i * 2.3 + (hash(i, 1, 91) - .5) * 1.2;
-				if (Math.abs(rx - bridgeX) < 2.2) continue;
-				const side = i % 2 === 0 ? 1 : -1;
-				const rz = riverCenterZ(rx) + side * (2.25 + hash(i, 2, 91) * .9);
-				const rock = cloneAsset(this.bank, "rock_moss");
-				rock.position.set(rx, getTerrainY(rx, rz) - .08, rz);
-				rock.rotation.y = hash(i, 3, 91) * Math.PI * 2;
-				rock.scale.setScalar(.85 + hash(i, 4, 91) * .9);
-				this.natureGroup.add(rock);
-			}
-			const count = 165;
+			const count = 170;
 			for (let i = 0; i < count; i++) {
 				const angle = i / count * Math.PI * 2 + hash(i, 1, 7) * .18;
-				const ringDist = 1.8 + Math.pow(hash(i, 2, 13), .85) * 20.5;
+				const ringDist = 2 + Math.pow(hash(i, 2, 13), .85) * 20.5;
 				const wx = cx + Math.cos(angle) * (halfW + ringDist);
 				const wz = cz + Math.sin(angle) * (halfH + ringDist * .88);
 				if (Math.abs(wz - riverCenterZ(wx)) < 3.1 && wz < cz - halfH - 1) continue;
 				const inFrontSight = wz > cz + halfH + .4 && wz < cz + halfH + 8.5 && Math.abs(wx - cx) < halfW + 3;
 				const r = hash(i, 3, 21);
 				let name;
-				if (inFrontSight) name = r < .45 ? "bush_flower" : r < .72 ? "flower_red" : r < .9 ? "flower_gold" : "rock_moss";
-				else if (ringDist > 12.5 && r > .84) name = "cliff_rock";
-				else name = r < .28 ? "tree_pine" : r < .5 ? "tree_pine_round" : r < .68 ? "tree_oak" : r < .8 ? "tree_blossom" : r < .9 ? "bush_flower" : r < .96 ? "rock_moss" : "flower_gold";
+				if (inFrontSight) name = r < .52 ? "bush_flower" : r < .78 ? "flower_red" : "flower_gold";
+				else name = r < .3 ? "tree_pine" : r < .54 ? "tree_pine_round" : r < .74 ? "tree_oak" : r < .86 ? "tree_blossom" : r < .94 ? "bush_flower" : "flower_gold";
 				const obj = cloneAsset(this.bank, name);
 				const ty = getTerrainY(wx, wz);
-				const s = name.startsWith("tree_") ? .95 + hash(i, 4, 31) * .65 : name === "cliff_rock" ? 1.1 + hash(i, 4, 31) * 1.1 : .85 + hash(i, 4, 31) * .65;
+				const s = name.startsWith("tree_") ? .95 + hash(i, 4, 31) * .65 : .85 + hash(i, 4, 31) * .6;
 				obj.position.set(wx, ty - .04, wz);
 				obj.rotation.y = hash(i, 5, 41) * Math.PI * 2;
 				obj.scale.setScalar(s);
@@ -63844,15 +63936,23 @@ var Scene3D = class {
 			}
 			if (this.bank) {
 				const seed = hash(bx, by, 3);
-				const name = seed > .72 ? "rock_moss" : seed > .45 ? "tree_oak" : seed > .22 ? "tree_pine_round" : "tree_blossom";
+				const name = seed > .66 ? "bush_flower" : seed > .36 ? "tree_oak" : seed > .16 ? "tree_pine_round" : "tree_blossom";
 				const prop = cloneAsset(this.bank, name);
 				prop.position.set(bx + .5, .02, by + .5);
 				prop.rotation.y = seed * Math.PI * 2;
-				prop.scale.setScalar(name === "rock_moss" ? .78 : .46);
+				prop.scale.setScalar(name === "bush_flower" ? .72 : .42);
 				this.boardGroup.add(prop);
 			}
 		}
 		if (this.bank) {
+			const gateWallPair = makeCastleWallTextures(1.4, 1.3);
+			const gateWallMat = new MeshStandardMaterial({
+				map: gateWallPair.map,
+				bumpMap: gateWallPair.bumpMap,
+				bumpScale: .08,
+				roughness: .86,
+				metalness: .04
+			});
 			const portalMat = new MeshBasicMaterial({
 				color: 0xff2e43,
 				transparent: true,
@@ -63878,11 +63978,13 @@ var Scene3D = class {
 			for (const lane of sim.map.lanes) {
 				const sy = lane[0][1] + .5;
 				const gate = cloneAsset(this.bank, "gate_arch");
-				gate.position.set(-.42, -.02, sy);
+				applyStoneMasonry(gate, gateWallMat);
+				gate.position.set(-.22, -.02, sy);
+				gate.scale.set(.55, .86, .95);
 				this.boardGroup.add(gate);
-				const portal = new Mesh(new PlaneGeometry(.76, .92), portalMat);
+				const portal = new Mesh(new PlaneGeometry(.76, .86), portalMat);
 				portal.rotation.y = Math.PI * .5;
-				portal.position.set(-.36, .48, sy);
+				portal.position.set(-.18, .44, sy);
 				this.boardGroup.add(portal);
 				const dx = (lane[1]?.[0] ?? 1) - lane[0][0];
 				const dy = (lane[1]?.[1] ?? lane[0][1]) - lane[0][1];
@@ -64028,12 +64130,12 @@ var Scene3D = class {
 			this.spawnRing(x, z, r * .25, r, 0xffc857, .34);
 			this.particles.burst(new Vector3(x, .3, z), 14, 0xff9d4a, 3);
 		} else if (e.t === "chill") this.spawnRing(Number(e.x), Number(e.y), Number(e.r) * .25, Number(e.r), 9430783, .38);
-		else if (e.t === "snipe") this.spawnVolumetricBolt([new Vector3(Number(e.x), 1.15, Number(e.y)), new Vector3(Number(e.tx), e.fly ? 1.15 : .45, Number(e.ty))], e.crit ? 0xffe484 : 0xc3a5ff, e.crit ? .065 : .04, .2);
+		else if (e.t === "snipe") this.spawnVolumetricBolt([new Vector3(Number(e.x), .72, Number(e.y)), new Vector3(Number(e.tx), e.fly ? 1.15 : .42, Number(e.ty))], e.crit ? 0xffe484 : 0xc3a5ff, e.crit ? .06 : .036, .2);
 		else if (e.t === "arc") {
 			const pts = e.pts;
 			const verts = [];
 			for (let i = 0; i < pts.length; i++) {
-				const cur = new Vector3(pts[i].x, i === 0 ? 1.12 : pts[i].fly ? 1.15 : .45, pts[i].y);
+				const cur = new Vector3(pts[i].x, i === 0 ? .74 : pts[i].fly ? 1.15 : .42, pts[i].y);
 				if (i > 0) {
 					const mid = verts[verts.length - 1].clone().lerp(cur, .5);
 					mid.x += (Math.random() - .5) * .28;
@@ -64058,7 +64160,7 @@ var Scene3D = class {
 	createTowerVisual(t) {
 		const group = new Group();
 		const model = this.bank ? cloneAsset(this.bank, `tower_${t.type}`) : new Group();
-		const scale = .94 + t.level * .08;
+		const scale = .5 + t.level * .05;
 		model.scale.setScalar(scale);
 		group.add(model);
 		const halo = new Mesh(new RingGeometry(.42, .49, 28), new MeshBasicMaterial({
@@ -64155,7 +64257,7 @@ var Scene3D = class {
 			vis.halo.material.opacity = oc ? .85 : t.level > 0 ? .4 + t.level * .14 : 0;
 			const since = (sim.tick - t.fireTick) / 60;
 			const pop = since >= 0 && since < .14 ? 1 + Math.sin(since / .14 * Math.PI) * .09 : 1;
-			vis.model.scale.setScalar((.94 + t.level * .08) * pop);
+			vis.model.scale.setScalar((.5 + t.level * .05) * pop);
 		}
 		for (const [id, vis] of this.towerVisuals) if (!alive.has(id)) {
 			this.dynamicGroup.remove(vis.group);
@@ -64284,7 +64386,7 @@ var Scene3D = class {
 			if (this.ghostType !== hover.armed && this.bank) {
 				while (this.ghostGroup.children.length) this.ghostGroup.remove(this.ghostGroup.children[0]);
 				const gModel = cloneAsset(this.bank, `tower_${hover.armed}`);
-				gModel.scale.setScalar(.94);
+				gModel.scale.setScalar(.5);
 				this.ghostGroup.add(gModel);
 				this.ghostType = hover.armed;
 			}
