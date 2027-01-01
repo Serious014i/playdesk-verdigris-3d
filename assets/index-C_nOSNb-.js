@@ -40507,7 +40507,7 @@ function addSkyAndFog(scene, palette = DEFAULT_PALETTE, fogNear = 40, fogFar = 1
 *  tiers, disposing both `PMREMGenerator` and `RoomEnvironment` immediately. */
 async function applyRoomEnvironment(renderer, scene, intensity = .8) {
 	const { RoomEnvironment } = await __vitePreload(async () => {
-		const { RoomEnvironment } = await import("./RoomEnvironment-DSSgmiUG.js");
+		const { RoomEnvironment } = await import("./RoomEnvironment-BW8mz_Be.js");
 		return { RoomEnvironment };
 	}, [], import.meta.url);
 	const pmrem = new PMREMGenerator(renderer);
@@ -63477,6 +63477,13 @@ var Scene3D = class {
 	pitch = .82;
 	dist = 15;
 	defaultDist = 15;
+	freeCam = false;
+	freePos = new Vector3(7, 10, 14);
+	freeYaw = 0;
+	freePitch = -.65;
+	flyKeys = /* @__PURE__ */ new Set();
+	flyFwd = new Vector3();
+	flyRight = new Vector3();
 	raycaster = new Raycaster();
 	groundPlane = new Plane(new Vector3(0, 1, 0), 0);
 	ndc = new Vector2();
@@ -63560,6 +63567,8 @@ var Scene3D = class {
 		return next === "low" ? "Low" : next === "medium" ? "Med" : next === "high" ? "HD" : "Ultra";
 	}
 	resetCamera(cols = this.simCols, rows = this.simRows) {
+		this.freeCam = false;
+		this.flyKeys.clear();
 		this.target.set(cols * .5, 0, rows * .5);
 		this.yaw = 0;
 		this.pitch = .82;
@@ -63568,17 +63577,82 @@ var Scene3D = class {
 		this.dist = this.defaultDist;
 		this.updateCamera();
 	}
+	toggleFreeCamera() {
+		if (this.freeCam) {
+			this.resetCamera();
+			return false;
+		}
+		const cam = this.handle.camera;
+		this.freePos.copy(cam.position);
+		const dir = new Vector3();
+		cam.getWorldDirection(dir);
+		this.freeYaw = Math.atan2(-dir.x, -dir.z);
+		this.freePitch = Math.asin(Math.max(-.98, Math.min(.98, dir.y)));
+		this.flyKeys.clear();
+		this.freeCam = true;
+		this.updateCamera();
+		return true;
+	}
+	setFlyKey(code, down) {
+		if (down) this.flyKeys.add(code);
+		else this.flyKeys.delete(code);
+	}
+	clearFlyKeys() {
+		this.flyKeys.clear();
+	}
+	lookFree(dYaw, dPitch) {
+		this.freeYaw += dYaw;
+		this.freePitch = Math.max(-1.48, Math.min(1.48, this.freePitch + dPitch));
+		this.updateCamera();
+	}
+	dollyFree(step) {
+		this.handle.camera.getWorldDirection(this.flyFwd);
+		this.freePos.addScaledVector(this.flyFwd, step);
+		this.freePos.y = Math.max(.45, Math.min(48, this.freePos.y));
+		this.updateCamera();
+	}
+	stepFreeCamera(dt) {
+		if (!this.freeCam || this.flyKeys.size === 0) return;
+		const speed = (this.flyKeys.has("ShiftLeft") || this.flyKeys.has("ShiftRight") ? 17 : 8.5) * dt;
+		this.handle.camera.getWorldDirection(this.flyFwd);
+		this.flyRight.crossVectors(this.flyFwd, UP_VEC).normalize();
+		if (this.flyKeys.has("KeyW") || this.flyKeys.has("ArrowUp")) this.freePos.addScaledVector(this.flyFwd, speed);
+		if (this.flyKeys.has("KeyS") || this.flyKeys.has("ArrowDown")) this.freePos.addScaledVector(this.flyFwd, -speed);
+		if (this.flyKeys.has("KeyD") || this.flyKeys.has("ArrowRight")) this.freePos.addScaledVector(this.flyRight, speed);
+		if (this.flyKeys.has("KeyA") || this.flyKeys.has("ArrowLeft")) this.freePos.addScaledVector(this.flyRight, -speed);
+		if (this.flyKeys.has("KeyE") || this.flyKeys.has("Space")) this.freePos.y += speed;
+		if (this.flyKeys.has("KeyQ") || this.flyKeys.has("KeyC")) this.freePos.y -= speed;
+		const cx = this.simCols * .5;
+		const cz = this.simRows * .5;
+		this.freePos.x = Math.max(cx - 52, Math.min(cx + 52, this.freePos.x));
+		this.freePos.z = Math.max(cz - 52, Math.min(cz + 52, this.freePos.z));
+		this.freePos.y = Math.max(.45, Math.min(48, this.freePos.y));
+	}
 	orbit(dYaw, dPitch) {
+		if (this.freeCam) {
+			this.lookFree(dYaw, -dPitch);
+			return;
+		}
 		this.yaw += dYaw;
 		this.pitch = Math.max(.38, Math.min(1.28, this.pitch + dPitch));
 		this.updateCamera();
 	}
 	zoom(delta) {
+		if (this.freeCam) {
+			this.dollyFree(delta < 0 ? 1.8 : -1.8);
+			return;
+		}
 		this.dist = Math.max(5.5, Math.min(this.defaultDist * 1.55, this.dist * (1 + delta)));
 		this.updateCamera();
 	}
 	updateCamera() {
 		const cam = this.handle.camera;
+		if (this.freeCam) {
+			cam.position.copy(this.freePos);
+			cam.rotation.order = "YXZ";
+			cam.rotation.set(this.freePitch, this.freeYaw, 0);
+			return;
+		}
 		const cp = Math.cos(this.pitch);
 		const sp = Math.sin(this.pitch);
 		const sy = Math.sin(this.yaw);
@@ -64405,7 +64479,8 @@ var Scene3D = class {
 	render(sim, alpha, hover, dt, demoOrbit) {
 		this.time += dt;
 		this.shake = Math.max(0, this.shake - dt * 2.5);
-		if (demoOrbit) this.yaw = Math.sin(this.time * .22) * .45;
+		if (demoOrbit && !this.freeCam) this.yaw = Math.sin(this.time * .22) * .45;
+		if (this.freeCam) this.stepFreeCamera(dt);
 		this.updateCamera();
 		if (this.waterTexMap) {
 			this.waterTexMap.offset.x = this.time * .03 % 1;
@@ -64815,10 +64890,12 @@ function startRun() {
 	hover.selected = null;
 	hover.hoverCell = null;
 	scene3d.buildBoard(sim);
+	$("btnCam").textContent = "Cam";
+	$("btnCam").classList.remove("active");
 	showScreen("play");
 	refreshPanel();
 	refreshHud();
-	showHint("Pick a tower (1–6) and click any grass tile. Right-drag to orbit 3D camera!", false, 4);
+	showHint("Pick a tower (1–6) and click any grass tile. Click Cam for Free Fly!", false, 4);
 }
 function finishRun() {
 	const won = sim.phase === "won";
@@ -64935,6 +65012,8 @@ TOWER_ORDER.forEach((type, i) => {
 	cards.set(type, btn);
 });
 var orbiting = false;
+var freeDragging = false;
+var dragMoved = false;
 var lastPtrX = 0;
 var lastPtrY = 0;
 canvas.addEventListener("contextmenu", (e) => e.preventDefault());
@@ -64947,9 +65026,20 @@ canvas.addEventListener("pointerdown", (e) => {
 		canvas.setPointerCapture(e.pointerId);
 		return;
 	}
+	if (e.button === 0 && scene3d.freeCam) {
+		freeDragging = true;
+		dragMoved = false;
+		lastPtrX = e.clientX;
+		lastPtrY = e.clientY;
+		canvas.setPointerCapture(e.pointerId);
+		return;
+	}
 	if (mode !== "play" || e.button !== 0) return;
+	handleBoardClick(e.clientX, e.clientY, e.shiftKey);
+});
+function handleBoardClick(clientX, clientY, shiftKey) {
 	$("nextInfo").hidden = true;
-	const cell = scene3d.cellAtScreen(e.clientX, e.clientY);
+	const cell = scene3d.cellAtScreen(clientX, clientY);
 	if (!cell) {
 		hover.armed = null;
 		hover.selected = null;
@@ -64974,7 +65064,7 @@ canvas.addEventListener("pointerdown", (e) => {
 			playSfx("error");
 		} else {
 			sim.build(hover.armed, cell.x, cell.y);
-			if (!e.shiftKey) hover.armed = null;
+			if (!shiftKey) hover.armed = null;
 			refreshPanel();
 			refreshHud();
 		}
@@ -64982,23 +65072,30 @@ canvas.addEventListener("pointerdown", (e) => {
 		hover.selected = null;
 		refreshPanel();
 	}
-});
+}
 canvas.addEventListener("pointermove", (e) => {
-	if (orbiting) {
+	if (orbiting || freeDragging) {
 		const dx = e.clientX - lastPtrX;
 		const dy = e.clientY - lastPtrY;
+		if (Math.hypot(dx, dy) > 2) dragMoved = true;
 		lastPtrX = e.clientX;
 		lastPtrY = e.clientY;
-		scene3d.orbit(-dx * .007, dy * .006);
+		if (scene3d.freeCam) scene3d.lookFree(-dx * .0055, -dy * .0055);
+		else scene3d.orbit(-dx * .007, dy * .006);
 		return;
 	}
 	if (mode === "play") hover.hoverCell = scene3d.cellAtScreen(e.clientX, e.clientY);
 });
-canvas.addEventListener("pointerup", () => {
+canvas.addEventListener("pointerup", (e) => {
+	if (freeDragging && !dragMoved && mode === "play") handleBoardClick(e.clientX, e.clientY, e.shiftKey);
 	orbiting = false;
+	freeDragging = false;
+	dragMoved = false;
 });
 canvas.addEventListener("pointercancel", () => {
 	orbiting = false;
+	freeDragging = false;
+	dragMoved = false;
 });
 canvas.addEventListener("wheel", (e) => {
 	e.preventDefault();
@@ -65022,8 +65119,11 @@ $("btnSpeed").addEventListener("click", () => {
 	playSfx("click");
 });
 $("btnCam").addEventListener("click", () => {
-	scene3d.resetCamera();
+	const isFree = scene3d.toggleFreeCamera();
+	$("btnCam").textContent = isFree ? "Free" : "Cam";
+	$("btnCam").classList.toggle("active", isFree);
 	playSfx("click");
+	showHint(isFree ? "Free Fly ON: WASD / Arrows fly · Drag look · E/Space up, Q/C down · Shift boost · Cam/Esc exit" : "Default tactical camera restored", false, 4);
 });
 $("btnQual").addEventListener("click", () => {
 	$("btnQual").textContent = scene3d.cycleQuality();
@@ -65140,6 +65240,26 @@ $("rMaps").addEventListener("click", () => {
 	showScreen("title");
 	refreshTitle();
 });
+var FLY_CODES = /* @__PURE__ */ new Set([
+	"KeyW",
+	"KeyA",
+	"KeyS",
+	"KeyD",
+	"ArrowUp",
+	"ArrowDown",
+	"ArrowLeft",
+	"ArrowRight",
+	"KeyE",
+	"KeyQ",
+	"KeyC",
+	"Space",
+	"ShiftLeft",
+	"ShiftRight"
+]);
+window.addEventListener("keyup", (e) => {
+	if (FLY_CODES.has(e.code)) scene3d.setFlyKey(e.code, false);
+});
+window.addEventListener("blur", () => scene3d.clearFlyKeys());
 window.addEventListener("keydown", (e) => {
 	if (e.code === "KeyM") {
 		toggleMute();
@@ -65148,6 +65268,20 @@ window.addEventListener("keydown", (e) => {
 	if (infoOpen && (e.code === "Escape" || e.code === "KeyI")) {
 		closeInfo();
 		return;
+	}
+	if (scene3d.freeCam) {
+		if (FLY_CODES.has(e.code)) {
+			e.preventDefault();
+			scene3d.setFlyKey(e.code, true);
+			return;
+		}
+		if (e.code === "Escape" || e.code === "KeyR") {
+			scene3d.resetCamera();
+			$("btnCam").textContent = "Cam";
+			$("btnCam").classList.remove("active");
+			showHint("Default tactical camera restored", false, 2);
+			return;
+		}
 	}
 	if (mode !== "play") return;
 	if (e.code === "Space") {
