@@ -1,0 +1,8 @@
+{
+  "entry": "index.html",
+  "buildCommand": null,
+  "deviceSupport": "both",
+  "orientation": "any",
+  "mobileOrientation": "any",
+  "multiplayer": { "mode": "none", "endpoints": [] }
+}
