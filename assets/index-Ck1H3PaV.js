@@ -37827,8 +37827,8 @@ var WebGLRenderer = class {
 };
 // \0vite/preload-helper.js
 var scriptRel = "modulepreload";
-var assetsURL = function(dep) {
-	return "/" + dep;
+var assetsURL = function(dep, importerUrl) {
+	return new URL(dep, importerUrl).href;
 };
 var seen = {};
 var failedCssLinks = {};
@@ -37970,9 +37970,9 @@ function addSkyAndFog(scene, palette = DEFAULT_PALETTE, fogNear = 40, fogFar = 1
 *  tiers, disposing both `PMREMGenerator` and `RoomEnvironment` immediately. */
 async function applyRoomEnvironment(renderer, scene, intensity = .8) {
 	const { RoomEnvironment } = await __vitePreload(async () => {
-		const { RoomEnvironment } = await import("./RoomEnvironment-CiUU9yJN.js");
+		const { RoomEnvironment } = await import("./RoomEnvironment-jDtx16ZV.js");
 		return { RoomEnvironment };
-	}, []);
+	}, [], import.meta.url);
 	const pmrem = new PMREMGenerator(renderer);
 	const room = new RoomEnvironment();
 	const rt = pmrem.fromScene(room, .04);
