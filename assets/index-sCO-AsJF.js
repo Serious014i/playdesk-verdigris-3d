@@ -40507,7 +40507,7 @@ function addSkyAndFog(scene, palette = DEFAULT_PALETTE, fogNear = 40, fogFar = 1
 *  tiers, disposing both `PMREMGenerator` and `RoomEnvironment` immediately. */
 async function applyRoomEnvironment(renderer, scene, intensity = .8) {
 	const { RoomEnvironment } = await __vitePreload(async () => {
-		const { RoomEnvironment } = await import("./RoomEnvironment-BW8mz_Be.js");
+		const { RoomEnvironment } = await import("./RoomEnvironment-C05EAyot.js");
 		return { RoomEnvironment };
 	}, [], import.meta.url);
 	const pmrem = new PMREMGenerator(renderer);
@@ -63233,46 +63233,82 @@ function makeCobbleTextures() {
 	const S = 256;
 	const [c, ctx] = makeCanvas(S);
 	const [b, bctx] = makeCanvas(S);
-	ctx.fillStyle = "#473928";
+	ctx.fillStyle = "#6b4e35";
 	ctx.fillRect(0, 0, S, S);
-	bctx.fillStyle = "#242424";
+	bctx.fillStyle = "#787878";
 	bctx.fillRect(0, 0, S, S);
-	const stoneColors = [
-		"#c9a66b",
-		"#ba9458",
-		"#d6b47a",
-		"#ab854c",
-		"#c49f63"
+	const soilTones = [
+		"rgba(82,57,36,0.38)",
+		"rgba(132,98,66,0.34)",
+		"rgba(64,44,28,0.32)",
+		"rgba(150,118,82,0.26)"
 	];
-	const rows = 6;
-	const cols = 5;
-	const rh = S / rows;
-	const cw = S / cols;
-	for (let r = 0; r < rows; r++) {
-		const off = r % 2 * (cw * .5);
-		for (let col = -1; col <= cols; col++) {
-			const idx = r * 13 + col * 7;
-			const x = col * cw + off + 4;
-			const y = r * rh + 4;
-			const w = 43.2;
-			const h = 34.666666666666664;
-			const rad = 7;
-			ctx.fillStyle = stoneColors[Math.abs(idx) % stoneColors.length];
+	for (let i = 0; i < 95; i++) {
+		const x = seeded(i * 5 + 1) * S;
+		const y = seeded(i * 5 + 2) * S;
+		const rx = 14 + seeded(i * 5 + 3) * 34;
+		const ry = 10 + seeded(i * 5 + 4) * 26;
+		const rot = seeded(i * 5 + 5) * Math.PI;
+		ctx.fillStyle = soilTones[i % soilTones.length];
+		for (const ox of [
+			-256,
+			0,
+			S
+		]) for (const oy of [
+			-256,
+			0,
+			S
+		]) {
+			if (x + ox + rx < 0 || x + ox - rx > S || y + oy + ry < 0 || y + oy - ry > S) continue;
 			ctx.beginPath();
-			ctx.roundRect(x, y, w, h, rad);
+			ctx.ellipse(x + ox, y + oy, rx, ry, rot, 0, Math.PI * 2);
 			ctx.fill();
-			ctx.strokeStyle = "rgba(255, 240, 200, 0.42)";
-			ctx.lineWidth = 1.8;
-			ctx.stroke();
-			bctx.fillStyle = "#e2e2e2";
-			bctx.beginPath();
-			bctx.roundRect(x + 1, y + 1, 41.2, 32.666666666666664, rad);
-			bctx.fill();
 		}
 	}
-	ctx.strokeStyle = "rgba(38, 28, 18, 0.45)";
-	ctx.lineWidth = 5;
-	ctx.strokeRect(2.5, 2.5, 251, 251);
+	for (let i = 0; i < 900; i++) {
+		const x = seeded(i * 7 + 3) * S;
+		const y = seeded(i * 7 + 4) * S;
+		const sz = 1.2 + seeded(i * 7 + 5) * 2.4;
+		ctx.fillStyle = i % 3 === 0 ? "rgba(46,31,19,0.32)" : i % 3 === 1 ? "rgba(168,136,98,0.28)" : "rgba(108,82,56,0.30)";
+		ctx.fillRect(x, y, sz, sz);
+		bctx.fillStyle = i % 2 === 0 ? "#969696" : "#5c5c5c";
+		bctx.fillRect(x, y, sz, sz);
+	}
+	const pebbles = [
+		"#8a7f72",
+		"#70675c",
+		"#9c8f7d",
+		"#5c544b",
+		"#7d6e5c"
+	];
+	for (let i = 0; i < 58; i++) {
+		const x = seeded(i * 11 + 19) * S;
+		const y = seeded(i * 11 + 20) * S;
+		const rx = 2.5 + seeded(i * 11 + 21) * 5.2;
+		const ry = 2 + seeded(i * 11 + 22) * 3.8;
+		const rot = seeded(i * 11 + 23) * Math.PI;
+		ctx.fillStyle = "rgba(34, 23, 14, 0.42)";
+		ctx.beginPath();
+		ctx.ellipse(x + 1, y + 1.2, rx + .8, ry + .8, rot, 0, Math.PI * 2);
+		ctx.fill();
+		ctx.fillStyle = pebbles[i % pebbles.length];
+		ctx.beginPath();
+		ctx.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2);
+		ctx.fill();
+		bctx.fillStyle = "#cfcfcf";
+		bctx.beginPath();
+		bctx.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2);
+		bctx.fill();
+	}
+	for (let i = 0; i < 16; i++) {
+		const x = seeded(i * 17 + 7) * S;
+		const y = seeded(i * 17 + 8) * S;
+		const r = 10 + seeded(i * 17 + 9) * 18;
+		ctx.fillStyle = "rgba(182, 152, 114, 0.14)";
+		ctx.beginPath();
+		ctx.arc(x, y, r, 0, Math.PI * 2);
+		ctx.fill();
+	}
 	return {
 		map: toTex(c, 1, 1, true),
 		bumpMap: toTex(b, 1, 1, false)
@@ -63956,14 +63992,14 @@ var Scene3D = class {
 		const grassTexA = makeGrassTextures(pal.a, pal.leaf2, 1, 1, true);
 		const grassTexB = makeGrassTextures(pal.b, pal.leaf, 1, 1, true);
 		const cobbleTex = makeCobbleTextures();
-		const addInstanced = (coords, mat, yPos, scaleY = 1) => {
+		const addInstanced = (coords, mat, yPos, scaleY = 1, scaleXZ = 1) => {
 			if (!coords.length) return;
 			const inst = new InstancedMesh(tileGeo, mat, coords.length);
 			inst.receiveShadow = true;
 			const dummy = new Object3D();
 			coords.forEach(([x, y], i) => {
 				dummy.position.set(x + .5, yPos, y + .5);
-				dummy.scale.set(1, scaleY, 1);
+				dummy.scale.set(scaleXZ, scaleY, scaleXZ);
 				dummy.updateMatrix();
 				inst.setMatrixAt(i, dummy.matrix);
 			});
@@ -63985,9 +64021,10 @@ var Scene3D = class {
 		addInstanced(roads, new MeshStandardMaterial({
 			map: cobbleTex.map,
 			bumpMap: cobbleTex.bumpMap,
-			bumpScale: .06,
-			roughness: .82
-		}), -.085, .72);
+			bumpScale: .07,
+			roughness: .94,
+			metalness: 0
+		}), -.085, .72, 1.03);
 		addInstanced(ponds, new MeshStandardMaterial({
 			map: this.waterTexMap,
 			bumpMap: this.waterBumpMap,
