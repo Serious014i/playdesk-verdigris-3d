@@ -1,5 +1,5 @@
-import { a as MeshStandardMaterial, c as Scene, i as MeshLambertMaterial, n as InstancedMesh, o as Object3D, r as Mesh, s as PointLight, t as BoxGeometry } from "./index-b1FTp2Fs.js";
-// node_modules/three/examples/jsm/environments/RoomEnvironment.js
+import { a as MeshStandardMaterial, c as Scene, i as MeshLambertMaterial, n as InstancedMesh, o as Object3D, r as Mesh, s as PointLight, t as BoxGeometry } from "./index-CUGuyw3v.js";
+// ../../node_modules/three/examples/jsm/environments/RoomEnvironment.js
 /**
 * This class represents a scene with a basic room setup that can be used as
 * input for {@link PMREMGenerator#fromScene}. The resulting PMREM represents the room's
