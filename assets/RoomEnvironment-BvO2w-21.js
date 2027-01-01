@@ -1,4 +1,4 @@
-import { a as MeshStandardMaterial, c as Scene, i as MeshLambertMaterial, n as InstancedMesh, o as Object3D, r as Mesh, s as PointLight, t as BoxGeometry } from "./index-C4R9Zazn.js";
+import { a as MeshStandardMaterial, c as Scene, i as MeshLambertMaterial, n as InstancedMesh, o as Object3D, r as Mesh, s as PointLight, t as BoxGeometry } from "./index-_bidTiS_.js";
 // node_modules/three/examples/jsm/environments/RoomEnvironment.js
 /**
 * This class represents a scene with a basic room setup that can be used as

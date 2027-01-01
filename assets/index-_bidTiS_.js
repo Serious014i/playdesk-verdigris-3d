@@ -34293,7 +34293,7 @@ function addSkyAndFog(scene, palette = DEFAULT_PALETTE, fogNear = 40, fogFar = 1
 *  tiers, disposing both `PMREMGenerator` and `RoomEnvironment` immediately. */
 async function applyRoomEnvironment(renderer, scene, intensity = .8) {
 	const { RoomEnvironment } = await __vitePreload(async () => {
-		const { RoomEnvironment } = await import("./RoomEnvironment-BIXFgX02.js");
+		const { RoomEnvironment } = await import("./RoomEnvironment-BvO2w-21.js");
 		return { RoomEnvironment };
 	}, [], import.meta.url);
 	const pmrem = new PMREMGenerator(renderer);
@@ -38290,7 +38290,7 @@ var app = $("app");
 var canvas = $("stage3d");
 var floatsHost = $("floats");
 var audio = new GameAudio();
-var platform = new PlayDeskPlatform();
+var platform = new PlayDeskPlatform("https://playdesk.live");
 var SAVE_KEY = "verdigris-bastion-3d:v1";
 var saveData = {
 	muted: false,
